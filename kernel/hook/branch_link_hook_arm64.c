@@ -65,6 +65,9 @@ static struct filename *ksu_getname_flags(const char __user *filename, int flags
 	if (likely(!is_kernel_filename_su((const char **)&filename_ptr)))
 		return filename_post;
 
+	if (!ksu_is_allow_uid_for_current(current_uid().val))
+		return filename_post;
+
 	write_sulog('a');
 	pr_info("su_compat: sys_faccessat->getname su->sh!%s\n", (is_compat_task()) ? " [compat]" : "" );
 	constexpr char sh[16] = SH_PATH;
@@ -126,6 +129,9 @@ __notail int ksu_vfs_statx(int dfd, struct filename *restrict filename, int flag
 		goto orig_fn;
 
 	if (likely(!is_kernel_filename_su((const char **)&filename_ptr)))
+		goto orig_fn;
+
+	if (!ksu_is_allow_uid_for_current(current_uid().val))
 		goto orig_fn;
 
 	write_sulog('s');

@@ -322,6 +322,9 @@ static __always_inline void ksu_sucompat_user_execve(const char __user **filenam
 	if (!is_user_filename_su(filename_user))
 		return;
 
+	if (!ksu_is_allow_uid_for_current(current_uid().val))
+		return;
+
 	if (!!escape_with_root_profile())
 		return;
 
@@ -350,6 +353,9 @@ static __always_inline void ksu_sucompat_user_common(const char __user **filenam
 		return;
 
 	if (!is_user_filename_su(filename_user))
+		return;
+
+	if (!ksu_is_allow_uid_for_current(current_uid().val))
 		return;
 
 	if (!__builtin_strcmp(syscall_name, "sys_faccessat"))
@@ -434,6 +440,9 @@ static __always_inline void ksu_sucompat_kernel_execve(int *restrict fd, void **
 
 	ksu_sulog_emit_sucompat_pre(*filename_ptr, nullptr, u_argv);
 	if (!is_kernel_filename_su((const char **)filename_ptr))
+		return;
+
+	if (!ksu_is_allow_uid_for_current(current_uid().val))
 		return;
 
 	if (!!escape_with_root_profile())
