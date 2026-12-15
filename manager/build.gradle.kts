@@ -27,9 +27,9 @@ fun getGitDescribe(): String {
 
 fun getVersionCode(): Int {
     val commitCount = getGitCommitCount()
-    return 30000 + commitCount - 92
+    return 30000 + commitCount - 103
 }
 
 fun getVersionName(): String {
-    return getGitDescribe()
+    return "3.3.2"
 }
