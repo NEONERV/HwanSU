@@ -2,11 +2,9 @@ name: Build Manager
 
 on:
   push:
-    branches: [ "main", "dev", "ci", "test", "staging" ]
+    branches: [ "main", "legacy" ]
     paths:
       - '.github/workflows/build-manager.yml'
-      - '.github/workflows/build-lkm.yml'
-      - '.github/workflows/ddk-lkm.yml'
       - '.github/workflows/ksud.yml'
       - '.github/workflows/ksud-extra.yml'
       - '.github/workflows/ksuinit.yml'
@@ -19,11 +17,9 @@ on:
       - 'Cargo.lock'
       - 'Cargo.toml'
   pull_request:
-    branches: [ "main", "dev" ]
+    branches: [ "main", "legacy" ]
     paths:
       - '.github/workflows/build-manager.yml'
-      - '.github/workflows/build-lkm.yml'
-      - '.github/workflows/ddk-lkm.yml'
       - '.github/workflows/ksud.yml'
       - '.github/workflows/ksud-extra.yml'
       - '.github/workflows/ksuinit.yml'
@@ -94,24 +90,16 @@ jobs:
           echo "Certificate size: $SIZE_HEX ($SIZE_DEC bytes)"
           echo "Certificate hash: $HASH"
 
-  build-lkm:
-    needs: generate-key
-    uses: ./.github/workflows/build-lkm.yml
-    with:
-      expected_size: ${{ needs.generate-key.outputs.expected_size || '' }}
-      expected_hash: ${{ needs.generate-key.outputs.expected_hash || '' }}
-    secrets: inherit
-
   build-ksuinit:
     uses: ./.github/workflows/ksuinit.yml
 
   build-ksud:
-    needs: [build-lkm, build-ksuinit]
+    needs: [build-ksuinit]
     strategy:
       matrix:
         include:
           - target: aarch64-linux-android
-            pack_lkm: true
+            pack_lkm: false
             pack_ksuinit: true
           - target: armv7-linux-androideabi
             pack_lkm: false
@@ -126,7 +114,7 @@ jobs:
       pack_ksuinit: ${{ matrix.pack_ksuinit }}
   
   build-ksud-extra:
-    needs: [build-lkm, build-ksuinit]
+    needs: [build-ksuinit]
     strategy:
       matrix:
         include:
@@ -156,14 +144,29 @@ jobs:
           fetch-depth: 0
 
       - name: Write key
-        if: ${{ ( github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' )) || github.ref_type == 'tag' }}
+        if: ${{ ( github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/legacy' )) || github.ref_type == 'tag' }}
+        env:
+          HWANSU_KEYSTORE_BASE64: ${{ secrets.HWANSU_KEYSTORE_BASE64 }}
+          HWANSU_KEYSTORE_PASSWORD: ${{ secrets.HWANSU_KEYSTORE_PASSWORD }}
+          HWANSU_KEY_ALIAS: ${{ secrets.HWANSU_KEY_ALIAS }}
+          HWANSU_KEY_PASSWORD: ${{ secrets.HWANSU_KEY_PASSWORD }}
         run: |
+          if [ -n "$HWANSU_KEYSTORE_BASE64" ]; then
+            echo "$HWANSU_KEYSTORE_BASE64" | base64 -d > hwansu-release.jks
+            {
+              echo KEYSTORE_PASSWORD="$HWANSU_KEYSTORE_PASSWORD"
+              echo KEY_ALIAS="$HWANSU_KEY_ALIAS"
+              echo KEY_PASSWORD="$HWANSU_KEY_PASSWORD"
+              echo KEYSTORE_FILE='hwansu-release.jks'
+            } >> gradle.properties
+          else
             {
               echo KEYSTORE_PASSWORD='password'
               echo KEY_ALIAS='alias'
               echo KEY_PASSWORD='password'
               echo KEYSTORE_FILE='dummy.keystore'
             } >> gradle.properties
+          fi
 
       - name: Write PR key
         if: github.event_name == 'pull_request'
@@ -205,7 +208,7 @@ jobs:
 
       - name: Upload mappings
         uses: actions/upload-artifact@v7
-        if: ${{ ( github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' )) || github.ref_type == 'tag' }}
+        if: ${{ ( github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/legacy' )) || github.ref_type == 'tag' }}
         with:
           name: "mappings"
           path: "manager/app/build/outputs/mapping/release/"
@@ -275,11 +278,24 @@ jobs:
           cp -f "$X86_64_KSUD" target/x86_64-linux-android/release/ksud
 
       - name: Prepare signing inputs
+        env:
+          HWANSU_KEYSTORE_BASE64: ${{ secrets.HWANSU_KEYSTORE_BASE64 }}
+          HWANSU_KEYSTORE_PASSWORD: ${{ secrets.HWANSU_KEYSTORE_PASSWORD }}
+          HWANSU_KEY_ALIAS: ${{ secrets.HWANSU_KEY_ALIAS }}
+          HWANSU_KEY_PASSWORD: ${{ secrets.HWANSU_KEY_PASSWORD }}
         run: |
-          echo "SIGN_KEYSTORE_FILE=manager/dummy.keystore" >> $GITHUB_ENV
-          echo "SIGN_KEY_ALIAS=alias" >> $GITHUB_ENV
-          echo "SIGN_KEYSTORE_PASSWORD=password" >> $GITHUB_ENV
-          echo "SIGN_KEY_PASSWORD=password" >> $GITHUB_ENV
+          if [ -n "$HWANSU_KEYSTORE_BASE64" ]; then
+            echo "$HWANSU_KEYSTORE_BASE64" | base64 -d > manager/hwansu-release.jks
+            echo "SIGN_KEYSTORE_FILE=manager/hwansu-release.jks" >> $GITHUB_ENV
+            echo "SIGN_KEY_ALIAS=$HWANSU_KEY_ALIAS" >> $GITHUB_ENV
+            echo "SIGN_KEYSTORE_PASSWORD=$HWANSU_KEYSTORE_PASSWORD" >> $GITHUB_ENV
+            echo "SIGN_KEY_PASSWORD=$HWANSU_KEY_PASSWORD" >> $GITHUB_ENV
+          else
+            echo "SIGN_KEYSTORE_FILE=manager/dummy.keystore" >> $GITHUB_ENV
+            echo "SIGN_KEY_ALIAS=alias" >> $GITHUB_ENV
+            echo "SIGN_KEYSTORE_PASSWORD=password" >> $GITHUB_ENV
+            echo "SIGN_KEY_PASSWORD=password" >> $GITHUB_ENV
+          fi
 
       - name: Repack and resign
         run: |

@@ -3,7 +3,36 @@ on:
   push:
     tags:
       - "v*"
+  workflow_call:
+    inputs:
+      tag:
+        required: false
+        type: string
+        default: ""
+      release_notes:
+        required: false
+        type: string
+        default: ""
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (leave blank to auto-generate)"
+        required: false
+        type: string
+        default: ""
+      release_notes:
+        description: "Release notes"
+        required: false
+        type: string
+        default: ""
+      prerelease:
+        description: "Mark as pre-release"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
 
 jobs:
   build-manager:
@@ -14,6 +43,19 @@ jobs:
       - build-manager
     runs-on: ubuntu-latest
     steps:
+      - name: Resolve release tag
+        id: meta
+        run: |
+          tag="${{ inputs.tag }}"
+          if [[ -z "$tag" && "${{ github.ref_type }}" == "tag" ]]; then
+            tag="${{ github.ref_name }}"
+          fi
+          if [[ -z "$tag" ]]; then
+            tag="v3.3.2-$(date -u +%Y%m%d)-${GITHUB_SHA:0:8}"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Release tag: $tag"
+
       - name: Download artifacts
         uses: actions/download-artifact@v8
 
@@ -45,27 +87,19 @@ jobs:
             fi
           done
 
-      - name: Rename lkm
-        run: |
-          mkdir -p lkm
-          for dir in ./*-android*-lkm; do
-            if [ -d "$dir" ]; then
-                echo "----- Rename $dir -----"
-                lkm_platform_name=$(basename "$dir")
-                lkm_platform_name="lkm-${lkm_platform_name%-lkm}_kernelsu.ko"
-                KO="$(ls $dir/*_kernelsu.ko)"
-                mv "$KO" "lkm/$lkm_platform_name"
-            fi
-          done
-
       - name: Display structure of downloaded files
         run: ls -R
 
       - name: release
         uses: softprops/action-gh-release@v3
         with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: ${{ steps.meta.outputs.tag }}
+          body: ${{ inputs.release_notes }}
+          generate_release_notes: true
+          prerelease: ${{ inputs.prerelease == true }}
+          make_latest: ${{ inputs.prerelease != true }}
           files: |
             manager/*.apk
-            lkm/lkm-*_kernelsu.ko
             ksud/ksud-*
             ksuinit/*

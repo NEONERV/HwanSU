@@ -6,9 +6,9 @@ GKI_ROOT=$(pwd)
 display_usage() {
     echo "Usage: $0 [--cleanup | <commit-or-tag>]"
     echo "  --cleanup:              Cleans up previous modifications made by the script."
-    echo "  <commit-or-tag>:        Sets up or updates the KernelSU to specified tag or commit."
+    echo "  <commit-or-tag>:        Sets up or updates HwanSU to specified tag or commit."
     echo "  -h, --help:             Displays this usage information."
-    echo "  (no args):              Sets up or updates the KernelSU environment to the latest tagged version."
+    echo "  (no args):              Sets up or updates the HwanSU environment to the latest tagged version."
 }
 
 initialize_variables() {
@@ -36,14 +36,14 @@ perform_cleanup() {
     fi
 }
 
-# Sets up or update KernelSU environment
+# Sets up or update HwanSU environment
 setup_kernelsu() {
-    echo "[+] Setting up KernelSU..."
-    test -d "$GKI_ROOT/KernelSU" || git clone https://github.com/backslashxx/KernelSU && echo "[+] Repository cloned."
+    echo "[+] Setting up HwanSU..."
+    test -d "$GKI_ROOT/KernelSU" || git clone https://github.com/NEONERV/HwanSU "$GKI_ROOT/KernelSU" && echo "[+] Repository cloned."
     cd "$GKI_ROOT/KernelSU"
     git stash && echo "[-] Stashed current changes."
     if [ "$(git status | grep -Po 'v\d+(\.\d+)*' | head -n1)" ]; then
-        git checkout main && echo "[-] Switched to main branch."
+        git checkout legacy && echo "[-] Switched to legacy branch."
     fi
     git pull && echo "[+] Repository updated."
     if [ -z "${1-}" ]; then
