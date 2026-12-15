@@ -132,10 +132,21 @@ static void flush_caches(void *p)
 	__clear_cache_range(p, PAGE_SIZE);
 }
 
-static int arm64_insn_patch_text(void *addrs[], u32 insns[], int cnt)
+static noinline __nocfi int arm64_insn_patch_text(void *addrs[], u32 insns[], int cnt)
 {
 	if (cnt <= 0)
 		return -EINVAL;
+
+#if !defined(MODULE) && LINUX_VERSION_CODE >= KERNEL_VERSION(3, 19, 0)
+	return aarch64_insn_patch_text(addrs, insns, cnt);
+#else
+	typedef int (*aarch64_insn_patch_text_t)(void *addrs[], u32 insns[], int cnt);
+	static aarch64_insn_patch_text_t patch_fn;
+
+	if (!patch_fn)
+		patch_fn = (aarch64_insn_patch_text_t)kallsyms_lookup_retry("aarch64_insn_patch_text");
+	if (patch_fn)
+		return patch_fn(addrs, insns, cnt);
 
 	mutex_lock_guard(text_mutex_p);
 
@@ -172,6 +183,7 @@ static int arm64_insn_patch_text(void *addrs[], u32 insns[], int cnt)
 	ret = pause_machine(write_insns_in_same_page, &args, flush_caches, (void *)page);
 	kick_all_cpus_sync();
 	return ret;
+#endif
 }
 
 // https://support.arm.com/documentation/ddi0602/2022-12/Base-Instructions/B--Branch-
