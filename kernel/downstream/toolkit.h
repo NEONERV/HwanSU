@@ -28,8 +28,8 @@ static uint32_t ksuflags_override = 0;
 
 static int toolkit_handle_sys_reboot(int magic1, int magic2, unsigned int cmd, void __user **arg)
 {
-	// only root is allowed for these commands
-	if (!!current_uid().val)
+	// only ksu root domain is allowed for these commands
+	if (current_uid().val != 0 || !is_ksu_domain())
 		return 0;
 	
 	// extensions
@@ -115,15 +115,16 @@ change_spoof_uname:
 	pr_info("toolkit: u_ptr: 0x%lx \n", (uintptr_t)u_ptr);
 
 	// for release
-	if (strncpy_from_user(release_buf, (char __user *)u_ptr, sizeof(release_buf)) < 0)
+	long rel_len = strncpy_from_user(release_buf, (char __user *)u_ptr, sizeof(release_buf) - 1);
+	if (rel_len < 0)
 		return 0;
+	release_buf[rel_len] = '\0';
 
 	// for version
-	if (strncpy_from_user(version_buf, (char __user *)(u_ptr + strlen(release_buf) + 1), sizeof(version_buf)) < 0)
+	long ver_len = strncpy_from_user(version_buf, (char __user *)(u_ptr + rel_len + 1), sizeof(version_buf) - 1);
+	if (ver_len < 0)
 		return 0;
-
-	release_buf[sizeof(release_buf) - 1] = '\0'; 
-	version_buf[sizeof(version_buf) - 1] = '\0'; 
+	version_buf[ver_len] = '\0';
 
 	if (original_release_buf[0] == '\0') {
 		struct new_utsname *u_curr = utsname();

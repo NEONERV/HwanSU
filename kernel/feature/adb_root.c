@@ -2,16 +2,26 @@
 
 static bool ksu_adb_root __read_mostly = false;
 
+static inline bool is_adbd_path(const char *path)
+{
+	return !strcmp(path, "/apex/com.android.adbd/bin/adbd") ||
+	       !strcmp(path, "/system/bin/adbd");
+}
+
 static inline long is_exec_adbd(const char __user **filename_user)
 {
-	// should be bigger than `/apex/com.android.adbd/bin/adbd`
-	char buf[40] = { 0 };
-	size_t copysize = sizeof("/apex/com.android.adbd/bin/adbd");
+	// bigger than `/apex/com.android.adbd/bin/adbd`
+	char buf[40];
+	long ret;
 
-	if (!!copy_from_user(buf, *filename_user, copysize))
+	if (!filename_user || !*filename_user)
 		return 0;
 
-	if (!!endswith(buf, "/adbd"))
+	ret = strncpy_from_user(buf, (const char __user *)untagged_addr((void *)*filename_user), sizeof(buf));
+	if (ret < 0 || ret >= sizeof(buf))
+		return 0;
+
+	if (!is_adbd_path(buf))
 		return 0;
 
 	pr_info("%s: adbd: %s \n", __func__, buf);
@@ -169,9 +179,8 @@ static noinline void do_ksu_adb_root_execve(void **restrict filename_kernel, con
 	if (likely(is_seccomp_enabled()))
 		return;
 
-	uid_t uid = current_euid().val;
-	if (uid != 0 && uid != 2000)
-        	return;
+	if (current_uid().val != 0 || !is_init(current_cred()))
+		return;
 
 	if (!envp_in)
 		return;
@@ -180,7 +189,7 @@ static noinline void do_ksu_adb_root_execve(void **restrict filename_kernel, con
 		if (!*(void **)filename_kernel) // filename is char **
 			return;
 
-		if (!!endswith(*(char **)filename_kernel, "/adbd"))
+		if (!is_adbd_path(*(char **)filename_kernel))
 			return;
 	} else {
 		if (!is_exec_adbd(filename_user))
@@ -195,7 +204,6 @@ static noinline void do_ksu_adb_root_execve(void **restrict filename_kernel, con
 
 	pr_info("escape to root for adb\n");
 	escape_to_root_for_adb_root();
-	escape_with_root_profile(); // why is this needed?
 	return;
 }
 
