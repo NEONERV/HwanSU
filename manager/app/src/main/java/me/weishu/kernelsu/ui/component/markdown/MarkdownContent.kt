@@ -12,9 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import me.weishu.kernelsu.ui.LocalUiMode
-import me.weishu.kernelsu.ui.UiMode
-import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 
 @Composable
 fun MarkdownContent(
@@ -22,19 +19,15 @@ fun MarkdownContent(
     isMarkdown: Boolean,
     restrictedBaseUrl: String? = null,
 ) {
-    val uiMode = LocalUiMode.current
     val scroll = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
     NativeDocumentContent(
         content = content,
         baseUrl = restrictedBaseUrl,
         isMarkdown = isMarkdown,
-        modifier = if (uiMode == UiMode.Miuix) scroll.animateContentSize(tween(durationMillis = 300)) else scroll,
+        modifier = scroll,
     ) {
         Box(Modifier.fillMaxWidth().heightIn(min = 64.dp), contentAlignment = Alignment.Center) {
-            when (uiMode) {
-                UiMode.Material -> LoadingIndicator()
-                UiMode.Miuix -> InfiniteProgressIndicator()
-            }
+            LoadingIndicator()
         }
     }
 }

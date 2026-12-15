@@ -115,7 +115,7 @@ import me.weishu.kernelsu.ui.screen.scriptrun.lastRunText
 import me.weishu.kernelsu.ui.theme.LocalModuleDescriptionMaxLines
 import me.weishu.kernelsu.ui.util.isDownloadAvailable
 import me.weishu.kernelsu.ui.util.rememberContentReady
-import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
+import androidx.compose.animation.core.spring
 import java.text.NumberFormat
 
 @SuppressLint("LocalContextGetResourceValueCall")
@@ -575,7 +575,7 @@ fun ModuleRepoDetailScreenMaterial(
                     scope.launch {
                         pagerState.animateScrollToPage(
                             page = it,
-                            animationSpec = PagerNavigationSpringSpec,
+                            animationSpec = spring(dampingRatio = 1f, stiffness = 500f),
                         )
                     }
                 },
