@@ -7,8 +7,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import com.materialkolor.dynamiccolor.ColorSpec
 import me.weishu.kernelsu.data.repository.SettingsRepository
 import me.weishu.kernelsu.data.repository.SettingsRepositoryImpl
-import me.weishu.kernelsu.ui.LocalUiMode
-import me.weishu.kernelsu.ui.UiMode
 
 enum class ColorMode(val value: Int) {
     SYSTEM(0),
@@ -61,7 +59,6 @@ data class AppSettings(
     val keyColor: Int,
     val paletteStyle: PaletteStyle,
     val colorSpec: ColorSpec.SpecVersion,
-    val miuixPureBlack: Boolean = false,
 )
 
 val PaletteStyle.supportsSpec2025: Boolean
@@ -80,22 +77,7 @@ fun ColorSpec.SpecVersion.effectiveFor(style: PaletteStyle): ColorSpec.SpecVersi
 
 object ThemeController {
     fun getAppSettings(repo: SettingsRepository = SettingsRepositoryImpl()): AppSettings {
-        val uiMode = repo.uiMode
-        var colorModeValue = repo.themeMode
-
-        if (uiMode == "miuix") {
-            val miuixMonet = repo.miuixMonet
-            val colorMode = ColorMode.fromValue(colorModeValue)
-            colorModeValue = if (!miuixMonet && colorMode.isMonet) {
-                colorMode.toNonMonetMode()
-            } else if (miuixMonet && !colorMode.isMonet) {
-                colorMode.toMonetMode()
-            } else {
-                colorModeValue
-            }
-        }
-
-        val colorMode = ColorMode.fromValue(colorModeValue)
+        val colorMode = ColorMode.fromValue(repo.themeMode)
         val keyColor = repo.keyColor
         val paletteStyleStr = repo.colorStyle
         val paletteStyle = try {
@@ -110,28 +92,19 @@ object ThemeController {
             ColorSpec.SpecVersion.SPEC_2025
         }
 
-        return AppSettings(colorMode, keyColor, paletteStyle, colorSpec, repo.miuixPureBlack)
+        return AppSettings(colorMode, keyColor, paletteStyle, colorSpec)
     }
 }
 
 @Composable
 fun KernelSUTheme(
     appSettings: AppSettings = ThemeController.getAppSettings(),
-    uiMode: UiMode = LocalUiMode.current,
     content: @Composable () -> Unit
 ) {
-
-    when (uiMode) {
-        UiMode.Miuix -> MiuixKernelSUTheme(
-            appSettings = appSettings,
-            content = content
-        )
-
-        UiMode.Material -> MaterialKernelSUTheme(
-            appSettings = appSettings,
-            content = content
-        )
-    }
+    MaterialKernelSUTheme(
+        appSettings = appSettings,
+        content = content
+    )
 }
 
 @Composable
