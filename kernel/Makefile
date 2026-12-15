@@ -2,6 +2,7 @@
 
 obj-$(CONFIG_KSU) := kernelsu.o
 kernelsu-objs += ksu.o
+obj-$(CONFIG_NOMOUNT) += nomount/kernel/src/
 
 CFLAGS_ksu.o += -I$(srctree)/security/selinux -I$(srctree)/security/selinux/include
 CFLAGS_ksu.o += -I$(objtree)/security/selinux

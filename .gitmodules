@@ -1,0 +1,4 @@
+[submodule "kernel/nomount"]
+	path = kernel/nomount
+	url = https://github.com/maxsteeel/nomount
+	branch = master
