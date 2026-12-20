@@ -8,7 +8,7 @@ static inline bool is_adbd_path(const char *path)
 	       !strcmp(path, "/system/bin/adbd");
 }
 
-static inline long is_exec_adbd(const char __user **filename_user)
+static long is_exec_adbd(const char __user **filename_user)
 {
 	// bigger than `/apex/com.android.adbd/bin/adbd`
 	char buf[40];
@@ -209,21 +209,21 @@ static noinline void do_ksu_adb_root_execve(void **restrict filename_kernel, con
 
 #ifdef KSU_CAN_USE_JUMP_LABEL // see kernel_compat.h
 DEFINE_STATIC_KEY_FALSE(ksu_adb_root_key);
-static inline void ksu_adb_root_execve(void **restrict filename_kernel, const char __user **filename_user, void ***restrict envp_in)
+static __always_inline void ksu_adb_root_execve(void **restrict filename_kernel, const char __user **filename_user, void ***restrict envp_in)
 {
 	if (static_branch_unlikely(&ksu_adb_root_key))
 		do_ksu_adb_root_execve(filename_kernel, filename_user, envp_in);
 }
-static inline void ksu_adb_root_branch_enable() { static_branch_enable(&ksu_adb_root_key); smp_mb(); }
-static inline void ksu_adb_root_branch_disable() { static_branch_disable(&ksu_adb_root_key); smp_mb(); }
+static void ksu_adb_root_branch_enable(void) { static_branch_enable(&ksu_adb_root_key); smp_mb(); }
+static void ksu_adb_root_branch_disable(void) { static_branch_disable(&ksu_adb_root_key); smp_mb(); }
 #else /* ! KSU_CAN_USE_JUMP_LABEL */
-static inline void ksu_adb_root_execve(void **restrict filename_kernel, const char __user **filename_user, void ***restrict envp_in)
+static __always_inline void ksu_adb_root_execve(void **restrict filename_kernel, const char __user **filename_user, void ***restrict envp_in)
 {
 	if (unlikely(ksu_adb_root))
 		do_ksu_adb_root_execve(filename_kernel, filename_user, envp_in);
 }
-static inline void ksu_adb_root_branch_enable() { } // no-op
-static inline void ksu_adb_root_branch_disable() { } // no-op
+static void ksu_adb_root_branch_enable(void) { } // no-op
+static void ksu_adb_root_branch_disable(void) { } // no-op
 #endif // KSU_CAN_USE_JUMP_LABEL
 
 static int kernel_adb_root_feature_get(u64 *value)
@@ -235,11 +235,6 @@ static int kernel_adb_root_feature_get(u64 *value)
 static int kernel_adb_root_feature_set(u64 value)
 {
 	bool enable = value != 0;
-
-	// prevent double enable / double disable
-	// as old api does ref inc / dec, its a 'lil risky
-	if (enable == ksu_adb_root)
-		return 0;
 
 	if (enable) {
 		ksu_adb_root = true;
