@@ -138,7 +138,7 @@ static void do_kworker_poll(struct work_struct *work)
 		return;
 
 	// queue it again
-	if (!!schedule_delayed_work(&kw->work, msecs_to_jiffies(kw->interval_ms)))
+	if (!!queue_delayed_work(system_unbound_wq, &kw->work, msecs_to_jiffies(kw->interval_ms)))
 		scope_exit_cancel(__kw);
 }
 
@@ -158,7 +158,7 @@ static int kworker_poll_impl(int (*fn)(void *), void *arg, const unsigned int in
 	kw->interval_ms = interval_ms;
 	kw->remaining = max_tries;
 
-	if (!schedule_delayed_work(&kw->work, msecs_to_jiffies(interval_ms))) {
+	if (!queue_delayed_work(system_unbound_wq, &kw->work, msecs_to_jiffies(interval_ms))) {
 		kfree(kw);
 		return -EBUSY;
 	}
