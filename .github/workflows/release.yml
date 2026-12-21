@@ -51,7 +51,7 @@ jobs:
             tag="${{ github.ref_name }}"
           fi
           if [[ -z "$tag" ]]; then
-            tag="v3.3.2-$(date -u +%Y%m%d)-${GITHUB_SHA:0:8}"
+            tag="v3.3.2"
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "Release tag: $tag"
